@@ -1,4 +1,3 @@
-/* eslint-disable no-undef */
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -102,10 +101,15 @@ http
     send(res, file);
   })
   .listen(port, () => {
+    // oxlint-disable-next-line no-console
     console.log(`dev server @ http://localhost:${port}`);
   });
 
 fs.watch(process.cwd(), { recursive: true }, (_, file) => {
-  if (!file || file.includes("node_modules")) return;
-  for (const c of clients) c.write("data: reload\n\n");
+  if (!file || file.includes("node_modules")) {
+    return;
+  }
+  for (const c of clients) {
+    c.write("data: reload\n\n");
+  }
 });

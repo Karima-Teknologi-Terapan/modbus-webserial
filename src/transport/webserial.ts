@@ -1,9 +1,4 @@
-import {
-  TimeoutError,
-  CrcError,
-  ResyncError,
-  StreamClosedError,
-} from "../core/errors.js";
+import { TimeoutError, CrcError, ResyncError, StreamClosedError } from "../core/errors.js";
 import { crc16 } from "../core/crc16.js";
 import {
   FC_MASK_WRITE_REGISTER,
@@ -25,7 +20,7 @@ import {
 //  User-visible options
 // ----------------------------------------------------------------
 export interface WebSerialOptions extends WebSerialConfig {
-  requestFilters?: SerialPortFilter[];
+  requestFilters?: Array<SerialPortFilter>;
   port?: SerialPort;
 }
 export interface WebSerialConfig {
@@ -111,7 +106,9 @@ export class WebSerialTransport {
   private async init(opts: WebSerialOptions) {
     // Override cfg
     Object.entries(this.cfg).forEach(([key, _]) => {
-      if (typeof opts[key as keyof WebSerialConfig] !== "undefined") {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      if (opts[key as keyof WebSerialConfig] !== undefined) {
+        // oxlint-disable-next-line typescript/no-unsafe-member-access typescript/no-explicit-any typescript/no-unsafe-type-assertion
         (this.cfg as any)[key] = opts[key as keyof WebSerialConfig]!;
       }
     });
@@ -135,7 +132,9 @@ export class WebSerialTransport {
       stopBits: this.cfg.stopBits,
       parity: this.cfg.parity,
     });
+    // oxlint-disable-next-line typescript/no-unsafe-assignment
     this.reader = this.port.readable!.getReader();
+    // oxlint-disable-next-line typescript/no-unsafe-assignment
     this.writer = this.port.writable!.getWriter();
 
     // Prefer 'performance.now()' over 'Date.now()'
@@ -158,17 +157,18 @@ export class WebSerialTransport {
     try {
       // inter request delay only if there is a previous transaction
       if (this.cfg.interRequestDelay > 0 && this.lastTransactionEnd !== null) {
-        const wait =
-          this.lastTransactionEnd + this.cfg.interRequestDelay - this.now();
+        const wait = this.lastTransactionEnd + this.cfg.interRequestDelay - this.now();
 
-        if (wait > 0) await sleep(wait);
+        if (wait > 0) {
+          await sleep(wait);
+        }
       }
 
       await this.waitOutDirtyPeriod();
       await this.writer.write(req);
 
       const deadline = this.now() + this.cfg.timeout;
- 
+
       enum State {
         TRY_EXTRACT,
         HAVE_FRAME,
@@ -193,10 +193,13 @@ export class WebSerialTransport {
             // [[fallthrough]] - frame ready, process immediately
           }
 
+          // oxlint-disable-next-line no-fallthrough
           case State.HAVE_FRAME: {
             if (this.crcOk(frame!)) {
               // If no mismatch -> return the frame
-              if (!proveRequestResponseMismatch(req, frame!)) return frame!;
+              if (!proveRequestResponseMismatch(req, frame!)) {
+                return frame!;
+              }
 
               frame = null;
               state = State.TRY_EXTRACT;
@@ -206,8 +209,12 @@ export class WebSerialTransport {
             state = State.BAD_CRC;
             // [[fallthrough]]
           }
+
+          // oxlint-disable-next-line no-fallthrough
           case State.BAD_CRC: {
-            if (this.CRC_STRICT) throw new CrcError();
+            if (this.CRC_STRICT) {
+              throw new CrcError();
+            }
 
             // Discarded a whole candidate frame (already popped from rxBuf).
             discardedBytes += frame ? frame.length : 0;
@@ -229,10 +236,13 @@ export class WebSerialTransport {
             // [[fallthrough]]
           }
 
+          // oxlint-disable-next-line no-fallthrough
           case State.NEED_READ: {
             const now = this.now();
             const remaining = deadline - now;
-            if (remaining <= 0) throw new TimeoutError();
+            if (remaining <= 0) {
+              throw new TimeoutError();
+            }
 
             const value = await this.readWithTimeout(remaining);
             this.rxBuf = concat(this.rxBuf, value);
@@ -252,12 +262,10 @@ export class WebSerialTransport {
   private static readonly TIMEOUT = Symbol("timeout");
   private async readOnce(
     maxMs: number,
-  ): Promise<
-    | { kind: "chunk"; value: Uint8Array }
-    | { kind: "timeout" }
-    | { kind: "closed" }
-  > {
-    if (maxMs <= 0) return { kind: "timeout" } as const;
+  ): Promise<{ kind: "chunk"; value: Uint8Array } | { kind: "timeout" } | { kind: "closed" }> {
+    if (maxMs <= 0) {
+      return { kind: "timeout" } as const;
+    }
 
     const ms = Math.max(1, maxMs);
 
@@ -272,24 +280,33 @@ export class WebSerialTransport {
         }),
       ]);
 
-      if (result === WebSerialTransport.TIMEOUT)
+      if (result === WebSerialTransport.TIMEOUT) {
         return { kind: "timeout" } as const;
-      if (result.done || !result.value) return { kind: "closed" } as const;
+      }
+      if (result.done || !result.value) {
+        return { kind: "closed" } as const;
+      }
       return { kind: "chunk", value: result.value } as const;
     } finally {
-      if (timer) clearTimeout(timer);
+      if (timer) {
+        clearTimeout(timer);
+      }
     }
   }
 
   private async waitOutDirtyPeriod() {
     for (;;) {
       const now = this.now();
-      if (now >= this.dirtyUntil) return;
+      if (now >= this.dirtyUntil) {
+        return;
+      }
 
       const remaining = this.dirtyUntil - now;
       const r = await this.readOnce(remaining);
 
-      if (r.kind !== "chunk") break; // timeout or closed
+      if (r.kind !== "chunk") {
+        break;
+      } // timeout or closed
       // discard and continue draining
     }
 
@@ -299,7 +316,9 @@ export class WebSerialTransport {
   private async readWithTimeout(ms: number): Promise<Uint8Array> {
     const r = await this.readOnce(ms);
 
-    if (r.kind === "chunk") return r.value;
+    if (r.kind === "chunk") {
+      return r.value;
+    }
 
     if (r.kind === "timeout") {
       await this.resetReaderAfterTimeout();
@@ -328,14 +347,19 @@ export class WebSerialTransport {
       // [[swallow]]
     }
 
+    // oxlint-disable-next-line typescript/no-unsafe-assignment
     this.reader = this.port.readable!.getReader();
   }
 
   private extractFrame(): Uint8Array | null {
-    if (this.rxBuf.length < 3) return null;
+    if (this.rxBuf.length < 3) {
+      return null;
+    }
 
     const need = this.frameLengthIfComplete(this.rxBuf);
-    if (need === 0) return null;
+    if (need === 0) {
+      return null;
+    }
 
     const frame = this.rxBuf.slice(0, need);
     this.rxBuf = this.rxBuf.slice(need);
@@ -344,9 +368,7 @@ export class WebSerialTransport {
 
   private crcOk(frame: Uint8Array): boolean {
     const crc = crc16(frame.subarray(0, frame.length - 2));
-    const crcOk =
-      (crc & 0xff) === frame[frame.length - 2] &&
-      crc >> 8 === frame[frame.length - 1];
+    const crcOk = (crc & 0xff) === frame.at(-2) && crc >> 8 === frame.at(-1);
     return crcOk;
   }
 
@@ -358,17 +380,23 @@ export class WebSerialTransport {
   //  Determine expected length; return 0 if we still need more bytes
   // ----------------------------------------------------------------
   private frameLengthIfComplete(buf: Uint8Array): number {
-    if (buf.length < 3) return 0; // need id + fc + 1
+    if (buf.length < 3) {
+      return 0;
+    } // need id + fc + 1
 
     const id = buf[0];
     const fc = buf[1];
 
     // Optional but helpful sanity: Modbus RTU response slave ids are 1..247.
     // (id=0 is broadcast and should not respond)
-    if (id === 0 || id > 247) return 0;
+    if (id === 0 || id > 247) {
+      return 0;
+    }
 
     // Exception: id, fc|0x80, exc, crcLo, crcHi
-    if (fc & 0x80) return buf.length >= 5 ? 5 : 0;
+    if (fc & 0x80) {
+      return buf.length >= 5 ? 5 : 0;
+    }
 
     // Variable-length replies (byte-count in byte 2)
     if (fc === 0x01 || fc === 0x02 || fc === 0x03 || fc === 0x04) {
@@ -392,8 +420,9 @@ export class WebSerialTransport {
       fc === 0x0f || // write multiple coils
       fc === 0x10 || // write multiple registers
       fc === 0x16 // mask write register
-    )
+    ) {
       return buf.length >= 8 ? 8 : 0;
+    }
 
     // Unsupported FC – heuristic: fixed 8-byte candidate to enable CRC-based resync
     return buf.length >= 8 ? 8 : 0;
@@ -413,11 +442,10 @@ export class WebSerialTransport {
  *  - Function code
  *  - Length
  */
-export function proveRequestResponseMismatch(
-  req: Uint8Array,
-  res: Uint8Array,
-): boolean {
-  if (req.length < 2 || res.length < 2) return false;
+export function proveRequestResponseMismatch(req: Uint8Array, res: Uint8Array): boolean {
+  if (req.length < 2 || res.length < 2) {
+    return false;
+  }
 
   const reqAddr = req[0];
   const reqFc = req[1] & 0x7f;
@@ -427,10 +455,14 @@ export function proveRequestResponseMismatch(
   const resBaseFc = resFc & 0x7f;
 
   // Different slave/device address => definite mismatch
-  if (resAddr !== reqAddr) return true;
+  if (resAddr !== reqAddr) {
+    return true;
+  }
 
   // Different function family => definite mismatch
-  if (resBaseFc !== reqFc) return true;
+  if (resBaseFc !== reqFc) {
+    return true;
+  }
 
   // Exception response: addr, fc|0x80, excCode, crcLo, crcHi
   // Same addr + same base FC + correct exception length is NOT a proven mismatch.
@@ -441,26 +473,38 @@ export function proveRequestResponseMismatch(
   switch (reqFc) {
     case FC_READ_COILS:
     case FC_READ_DISCRETE_INPUTS: {
-      if (req.length < 6 || res.length < 3) return false;
+      if (req.length < 6 || res.length < 3) {
+        return false;
+      }
 
       const quantity = u16be(req, 4);
       const expectedByteCount = Math.ceil(quantity / 8);
 
-      if (res[2] !== expectedByteCount) return true;
-      if (res.length !== 3 + expectedByteCount + 2) return true;
+      if (res[2] !== expectedByteCount) {
+        return true;
+      }
+      if (res.length !== 3 + expectedByteCount + 2) {
+        return true;
+      }
 
       return false;
     }
 
     case FC_READ_HOLDING_REGISTERS:
     case FC_READ_INPUT_REGISTERS: {
-      if (req.length < 6 || res.length < 3) return false;
+      if (req.length < 6 || res.length < 3) {
+        return false;
+      }
 
       const quantity = u16be(req, 4);
       const expectedByteCount = quantity * 2;
 
-      if (res[2] !== expectedByteCount) return true;
-      if (res.length !== 3 + expectedByteCount + 2) return true;
+      if (res[2] !== expectedByteCount) {
+        return true;
+      }
+      if (res.length !== 3 + expectedByteCount + 2) {
+        return true;
+      }
 
       return false;
     }
@@ -469,10 +513,16 @@ export function proveRequestResponseMismatch(
     case FC_WRITE_SINGLE_HOLDING_REGISTER:
     case FC_MASK_WRITE_REGISTER: {
       // Response echoes request body (excluding CRC bytes)
-      if (req.length < 8 || res.length < 8) return false;
-      if (res.length !== req.length) return true;
+      if (req.length < 8 || res.length < 8) {
+        return false;
+      }
+      if (res.length !== req.length) {
+        return true;
+      }
 
-      if (!bytesEqual(req, 2, res, 2, req.length - 4)) return true;
+      if (!bytesEqual(req, 2, res, 2, req.length - 4)) {
+        return true;
+      }
 
       return false;
     }
@@ -480,48 +530,72 @@ export function proveRequestResponseMismatch(
     case FC_WRITE_MULTIPLE_COILS:
     case FC_WRITE_MULTIPLE_HOLDING_REGISTERS: {
       // Fixed 8-byte response: addr fc startHi startLo qtyHi qtyLo crcLo crcHi
-      if (req.length < 6 || res.length < 8) return false;
-      if (res.length !== 8) return true;
+      if (req.length < 6 || res.length < 8) {
+        return false;
+      }
+      if (res.length !== 8) {
+        return true;
+      }
 
       // start address + quantity echoed back
-      if (!bytesEqual(req, 2, res, 2, 4)) return true;
+      if (!bytesEqual(req, 2, res, 2, 4)) {
+        return true;
+      }
 
       return false;
     }
 
     case FC_READ_WRITE_MULTIPLE_REGISTERS: {
-      if (req.length < 10 || res.length < 3) return false;
+      if (req.length < 10 || res.length < 3) {
+        return false;
+      }
 
       const readQuantity = u16be(req, 4);
       const expectedByteCount = readQuantity * 2;
 
-      if (res[2] !== expectedByteCount) return true;
-      if (res.length !== 3 + expectedByteCount + 2) return true;
+      if (res[2] !== expectedByteCount) {
+        return true;
+      }
+      if (res.length !== 3 + expectedByteCount + 2) {
+        return true;
+      }
 
       return false;
     }
 
     case FC_READ_FIFO_QUEUE: {
       // No useful request-side proof here beyond addr/fc.
-      if (res.length < 6) return true;
+      if (res.length < 6) {
+        return true;
+      }
 
       const byteCount = u16be(res, 2);
 
-      if (byteCount < 2) return true;
-      if (res.length !== 4 + byteCount + 2) return true;
+      if (byteCount < 2) {
+        return true;
+      }
+      if (res.length !== 4 + byteCount + 2) {
+        return true;
+      }
 
       const fifoDataBytes = byteCount - 2;
-      if (fifoDataBytes % 2 !== 0) return true;
+      if (fifoDataBytes % 2 !== 0) {
+        return true;
+      }
 
       return false;
     }
 
     case FC_READ_FILE_RECORD:
     case FC_WRITE_FILE_RECORD: {
-      if (res.length < 5) return true;
+      if (res.length < 5) {
+        return true;
+      }
 
       const byteCount = res[2];
-      if (res.length !== 3 + byteCount + 2) return true;
+      if (res.length !== 3 + byteCount + 2) {
+        return true;
+      }
 
       return false;
     }
@@ -554,11 +628,14 @@ function bytesEqual(
   len: number,
 ): boolean {
   for (let i = 0; i < len; i++) {
-    if (a[aStart + i] !== b[bStart + i]) return false;
+    if (a[aStart + i] !== b[bStart + i]) {
+      return false;
+    }
   }
   return true;
 }
 
 async function sleep(ms: number) {
+  // oxlint-disable-next-line no-promise-executor-return
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

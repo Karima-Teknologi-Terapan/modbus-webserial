@@ -20,17 +20,12 @@
  * we expect the transport to return.  Only the first two bytes of `req`
  * (`id`, `fc`) are inspected by the transport — the remainder is ignored.
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi } from "vite-plus/test";
 import { WebSerialTransport } from "../src/transport/webserial";
 import { crc16 } from "../src/core/crc16";
-import {
-  CrcError,
-  ResyncError,
-  StreamClosedError,
-  TimeoutError,
-} from "../src/core/errors";
+import { CrcError, ResyncError, StreamClosedError, TimeoutError } from "../src/core/errors";
 
-function buildResponse(frameBody: number[]): Uint8Array {
+function buildResponse(frameBody: Array<number>): Uint8Array {
   const crc = crc16(Uint8Array.from(frameBody));
   return Uint8Array.from([...frameBody, crc & 0xff, crc >> 8]);
 }
@@ -63,8 +58,8 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function fakeTransport(steps: ReadStep[], opts: FakeTransportOpts = {}) {
-  const t = Object.create(WebSerialTransport.prototype) as any;
+function fakeTransport(steps: Array<ReadStep>, opts: FakeTransportOpts = {}) {
+  const t = Object.create(WebSerialTransport.prototype);
 
   // ---- important: initialize fields that class initializers would set ----
 
@@ -98,14 +93,12 @@ function fakeTransport(steps: ReadStep[], opts: FakeTransportOpts = {}) {
     close: async () => {},
   };
 
-  const normalized = steps.map((s) =>
-    s instanceof Uint8Array ? { type: "chunk", value: s } : s,
-  );
+  // oxlint-disable-next-line @nkzw/no-instanceof
+  const normalized = steps.map((s) => (s instanceof Uint8Array ? { type: "chunk", value: s } : s));
 
   const it = normalized[Symbol.iterator]();
-  const pendingReads: Array<
-    ReturnType<typeof deferred<{ value?: Uint8Array; done?: boolean }>>
-  > = [];
+  const pendingReads: Array<ReturnType<typeof deferred<{ value?: Uint8Array; done?: boolean }>>> =
+    [];
 
   const makeReader = () => ({
     read: () => {
@@ -137,26 +130,30 @@ function fakeTransport(steps: ReadStep[], opts: FakeTransportOpts = {}) {
     close: async () => {},
   };
 
+  // oxlint-disable-next-line typescript/no-unsafe-call
   t.reader = t.port.readable.getReader();
 
   t.__pendingReads = pendingReads;
   t.__resolveNextRead = (value?: Uint8Array) => {
     const d = pendingReads.shift();
-    if (!d) throw new Error("No pending read");
-    d.resolve(
-      value ? { value, done: false } : { value: undefined, done: true },
-    );
+    if (!d) {
+      throw new Error("No pending read");
+    }
+    d.resolve(value ? { value, done: false } : { value: undefined, done: true });
   };
 
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return t as WebSerialTransport & {
     __pendingReads: typeof pendingReads;
     __resolveNextRead: (value?: Uint8Array) => void;
   };
 }
 
-async function waitForPendingRead(tr: { __pendingReads: unknown[] }) {
+async function waitForPendingRead(tr: { __pendingReads: Array<unknown> }) {
   for (let i = 0; i < 1000; i++) {
-    if (tr.__pendingReads.length > 0) return;
+    if (tr.__pendingReads.length > 0) {
+      return;
+    }
 
     await Promise.resolve();
 
@@ -164,9 +161,11 @@ async function waitForPendingRead(tr: { __pendingReads: unknown[] }) {
     // If not, Vitest throws "Timers are not mocked" — ignore that.
     try {
       await vi.advanceTimersByTimeAsync(0);
-    } catch (e: any) {
-      const msg = String(e?.message ?? e);
-      if (!msg.includes("Timers are not mocked")) throw e;
+    } catch (error: any) {
+      const msg = String(error?.message ?? error);
+      if (!msg.includes("Timers are not mocked")) {
+        throw error;
+      }
     }
   }
   throw new Error("waitForPendingRead: timed out waiting for pending read");
@@ -196,9 +195,7 @@ describe("WebSerialTransport frame assembly", () => {
 
   it("throws StreamClosedError when nothing arrives", async () => {
     const tr = fakeTransport([]); // reader returns undefined
-    await expect(tr.transact(new Uint8Array([0]))).rejects.toBeInstanceOf(
-      StreamClosedError,
-    );
+    await expect(tr.transact(new Uint8Array([0]))).rejects.toBeInstanceOf(StreamClosedError);
   });
 
   it("ignores frame with wrong function code", async () => {
@@ -259,9 +256,7 @@ describe("WebSerialTransport frame assembly", () => {
     await expect(tr.transact(req)).rejects.toBeInstanceOf(ResyncError);
   });
   it("assembles variable-length frame with larger byteCount", async () => {
-    const ok = buildResponse([
-      1, 0x03, 0x06, 0xde, 0xad, 0xbe, 0xef, 0x12, 0x34,
-    ]); // byteCnt=6
+    const ok = buildResponse([1, 0x03, 0x06, 0xde, 0xad, 0xbe, 0xef, 0x12, 0x34]); // byteCnt=6
     const tr = fakeTransport([ok.slice(0, 4), ok.slice(4)]); // split mid-payload
     const req = Uint8Array.from([1, 0x03]);
 
@@ -424,6 +419,7 @@ describe("WebSerialTransport frame assembly", () => {
     const tr = fakeTransport([{ type: "pending" }, { type: "pending" }], {
       timeout: 100,
     });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     (tr as any).postTimeoutWaitPeriod = 0;
 
     const req = Uint8Array.from([1, 0x03]);
@@ -451,6 +447,7 @@ describe("WebSerialTransport frame assembly", () => {
 
     const tr = fakeTransport([r1], { interRequestDelay: 200, timeout: 1000 });
     const write = vi.fn(async () => {});
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     (tr as any).writer.write = write;
 
     const p = tr.transact(req);
@@ -474,6 +471,7 @@ describe("WebSerialTransport frame assembly", () => {
 
     const tr = fakeTransport([r1, r2], { interRequestDelay: 200, timeout: 1000 });
     const write = vi.fn(async () => {});
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     (tr as any).writer.write = write;
 
     // First request completes.
@@ -497,4 +495,4 @@ describe("WebSerialTransport frame assembly", () => {
 
     vi.useRealTimers();
   });
-  });
+});

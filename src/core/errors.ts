@@ -1,22 +1,24 @@
 /**
  * Modbus exception-code lookup  
- * Modbus Application Protocol V1.1b3 
- * §7 MOODBUS Exception Responses 
+ * Modbus Application Protocol V1.1b3
+ * §7 MOODBUS Exception Responses
  */
 const EXCEPTION_MESSAGES: Record<number, string> = {
-  0x01: 'Illegal Function',
-  0x02: 'Illegal Data Address',
-  0x03: 'Illegal Data Value',
-  0x04: 'Slave Device Failure',
-  0x05: 'Acknowledge',
-  0x06: 'Slaver Device Busy',
-  0x08: 'Memory Parity Error',
-  0x0A: 'Gateway Path Unavailable',
-  0x0B: 'Gateway Target Device Failed to Respond'
+  0x01: "Illegal Function",
+  0x02: "Illegal Data Address",
+  0x03: "Illegal Data Value",
+  0x04: "Slave Device Failure",
+  0x05: "Acknowledge",
+  0x06: "Slaver Device Busy",
+  0x08: "Memory Parity Error",
+  0x0a: "Gateway Path Unavailable",
+  0x0b: "Gateway Target Device Failed to Respond",
 };
 
 export class CrcError extends Error {
-  constructor() { super('CRC check failed'); }
+  constructor() {
+    super("CRC check failed");
+  }
 }
 
 export class ResyncError extends Error {
@@ -25,18 +27,22 @@ export class ResyncError extends Error {
 
   constructor(drops: number, maxDrops: number) {
     super(`Resync failed (dropped ${drops}/${maxDrops} bytes)`);
-    this.name = 'ResyncError';
+    this.name = "ResyncError";
     this.drops = drops;
     this.maxDrops = maxDrops;
   }
 }
 
 export class TimeoutError extends Error {
-  constructor() { super('Modbus response timed out'); }
+  constructor() {
+    super("Modbus response timed out");
+  }
 }
 
 export class StreamClosedError extends Error {
-  constructor() { super('Modbus stream closed'); }
+  constructor() {
+    super("Modbus stream closed");
+  }
 }
 
 export class ExceptionError extends Error {

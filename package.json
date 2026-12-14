@@ -1,60 +1,47 @@
 {
-  "name": "modbus-webserial",
-  "version": "0.11.2",
-  "description": "ESM library for speaking Modbus-RTU from the browser via Web Serial",
-  "type": "module",
-  "author": "Antti Kotajärvi <antti.kotajarvi@hotmail.com>",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/anttikotajarvi/modbus-webserial.git"
-  },
-  "homepage": "https://github.com/anttikotajarvi/modbus-webserial#readme",
+  "name": "@karima-tech/modbus-webserial",
+  "version": "0.12.0",
+  "description": "Monorepo setup of the original library",
   "keywords": [
+    "browser",
     "modbus",
     "rtu",
-    "webserial",
-    "browser",
-    "typescript"
+    "typescript",
+    "webserial"
   ],
-  "main": "dist/index.js",
-  "module": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "exports": {
-    ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+  "homepage": "https://github.com/Karima-Teknologi-Terapan/modbus-webserial#readme",
+  "license": "MIT",
+  "author": "Antti Kotajärvi <antti.kotajarvi@hotmail.com>",
+  "maintainers": [
+    {
+      "name": "Yandi Banyu Karima Waly",
+      "email": "yandi@karima.id",
+      "url": "https://karima.id"
     }
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Karima-Teknologi-Terapan/modbus-webserial.git"
   },
   "files": [
     "dist",
     "README.md",
     "LICENSE"
   ],
-  "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --out-dir dist",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "serve:examples": "npx serve examples",
-    "lint": "eslint \"src/**/*.{ts,tsx}\"",
-    "clean": "rimraf dist",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepublishOnly": "npm run build && npm run typecheck && npm test"
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
   },
-  "engines": {
-    "node": ">=18"
+  "scripts": {
+    "serve:examples": "vp dlx serve examples"
   },
   "devDependencies": {
-    "@eslint/js": "^9.32.0",
-    "@types/node": "^24.1.0",
-    "@types/w3c-web-serial": "^1.0.8",
-    "@typescript-eslint/eslint-plugin": "^8.38.0",
-    "@typescript-eslint/parser": "^8.38.0",
-    "eslint": "^9.32.0",
-    "rimraf": "^6.0.1",
-    "tsup": "^8",
-    "typescript": "^5",
-    "typescript-eslint": "^8.38.0",
-    "vitest": "^4.1.4"
+    "@types/node": "catalog:",
+    "@types/w3c-web-serial": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }
