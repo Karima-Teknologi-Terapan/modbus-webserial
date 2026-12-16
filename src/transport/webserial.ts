@@ -1,3 +1,5 @@
+// TODO: Remove all linter supression line
+
 import { TimeoutError, CrcError, ResyncError, StreamClosedError } from "../core/errors.js";
 import { crc16 } from "../core/crc16.js";
 import {
@@ -108,7 +110,7 @@ export class WebSerialTransport {
     Object.entries(this.cfg).forEach(([key, _]) => {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       if (opts[key as keyof WebSerialConfig] !== undefined) {
-        // oxlint-disable-next-line typescript/no-unsafe-member-access typescript/no-explicit-any typescript/no-unsafe-type-assertion
+        // oxlint-disable-next-line typescript/no-explicit-any typescript/no-unsafe-type-assertion typescript/no-unsafe-member-access
         (this.cfg as any)[key] = opts[key as keyof WebSerialConfig]!;
       }
     });

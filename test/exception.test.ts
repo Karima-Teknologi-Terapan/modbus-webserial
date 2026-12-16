@@ -1,3 +1,4 @@
+// TODO: Do the type narrowing
 // test/exception.test.ts
 import { it, expect } from "vite-plus/test";
 import { crc16 } from "../src/core/crc16";
